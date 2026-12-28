@@ -105,4 +105,41 @@ struct ClaudeUsageParserTests {
         #expect(snapshot?.sessionPercent == 20)
         #expect(snapshot?.contributing == nil)
     }
+
+    @Test func elapsedTimeSegmentsBeforeTheResetAreSkipped() throws {
+        // Real capture from Claude Code 2.1.358, which added "· 9m of 5h" / "· day 4 of 7".
+        let withElapsedSegments = """
+        Current session: 3% used · 9m of 5h · resets Dec 28 at 7:20pm (Asia/Samarkand)
+        Current week (all models): 2% used · day 4 of 7 · resets Jan 1, 2027 at 8am (Asia/Samarkand)
+
+        What's contributing to your usage?
+        Approximate · sessions on this machine only · shares overlap
+
+        Last 24h · 3 requests · 1 session
+          77%  Turn off skills you don't use · 11k tokens per request
+
+        Last 7d · 42 requests · 3 sessions
+          24%  Turn off skills you don't use · 11k tokens per request
+          21%  Make /dataviz use less
+          Top skills: /dataviz 21%
+          Top subagents: web-fetch 1%
+        """
+        let snapshot = try #require(ClaudeUsageParser.parse(withElapsedSegments))
+        #expect(snapshot.sessionPercent == 3)
+        #expect(snapshot.sessionResetDescription == "Dec 28 at 7:20pm (Asia/Samarkand)")
+        #expect(snapshot.weeklyLines.first?.percent == 2)
+        #expect(snapshot.weeklyLines.first?.resetDescription == "Jan 1, 2027 at 8am (Asia/Samarkand)")
+        #expect(snapshot.contributing?.last24h.requestCount == 3)
+        #expect(snapshot.contributing?.last7d.topSkills.map(\.name) == ["/dataviz"])
+    }
+
+    @Test func sessionWithAnElapsedSegmentButNoResetStillParses() {
+        let noReset = """
+        Current session: 0% used · 0m of 5h
+        Current week (all models): 2% used · day 4 of 7 · resets Jan 1, 2027 at 8am (Asia/Samarkand)
+        """
+        let snapshot = ClaudeUsageParser.parse(noReset)
+        #expect(snapshot?.sessionPercent == 0)
+        #expect(snapshot?.sessionResetDescription == nil)
+    }
 }

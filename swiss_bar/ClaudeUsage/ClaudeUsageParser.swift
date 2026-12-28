@@ -16,11 +16,15 @@ enum ClaudeUsageParser {
     // The "· resets ..." suffix is absent when no session is active yet (e.g. right after a
     // reset, before the next message) - `claude -p "/usage"` then prints just "Current session:
     // 0% used" with nothing after it, so that group is optional here.
+    //
+    // Newer CLI versions (seen in 2.1.358) also put an elapsed-time segment before the reset, e.g.
+    // "0% used · 9m of 5h · resets ..." - any number of such "· ..." segments are skipped, here and
+    // in `weeklyRegex`, rather than matching that one wording.
     nonisolated private static let sessionRegex = try! NSRegularExpression(
-        pattern: #"^Current session:\s*(\d+)%\s*used(?:\s*·\s*resets\s*(.+))?$"#
+        pattern: #"^Current session:\s*(\d+)%\s*used(?:\s*·(?!\s*resets\b)[^·]+)*(?:\s*·\s*resets\s*(.+))?$"#
     )
     nonisolated private static let weeklyRegex = try! NSRegularExpression(
-        pattern: #"^Current week \(([^)]+)\):\s*(\d+)%\s*used\s*·\s*resets\s*(.+)$"#
+        pattern: #"^Current week \(([^)]+)\):\s*(\d+)%\s*used(?:\s*·(?!\s*resets\b)[^·]+)*\s*·\s*resets\s*(.+)$"#
     )
     nonisolated private static let periodHeaderRegex = try! NSRegularExpression(
         pattern: #"^Last (24h|7d)\s*·\s*(\d+)\s*requests?\s*·\s*(\d+)\s*sessions?$"#
